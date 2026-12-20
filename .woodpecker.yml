@@ -2,11 +2,19 @@ when:
   - event: [pull_request, manual]
   - event: push
     branch: develop
+skip_clone: true
 labels:
   cluster: hive
   cpus: "4"
   mem: "10G"
 steps:
+  - name: checkout
+    image: bash
+    commands:
+      - git init -q
+      - git fetch --depth=1 https://github.com/berlinguyinca/pi-web-agent.git "$CI_COMMIT_SHA"
+      - git checkout -q --detach "$CI_COMMIT_SHA"
+      - test "$(git rev-parse HEAD)" = "$CI_COMMIT_SHA"
   - name: verify
     image: bash
     environment:
@@ -16,9 +24,9 @@ steps:
         set -eu
         tools=$(mktemp -d)
         trap 'rm -rf "$tools"' EXIT
-        curl -fsSL --retry 3 https://nodejs.org/dist/v22.23.4/node-v22.23.4-linux-x64.tar.xz -o "$tools/node.tar.xz"
-        echo "b8492284c76a54baf58d61668dd0e41ee0fc98adabf9503d30f05d08f55b4406  $tools/node.tar.xz" | sha256sum -c -
-        tar -xJf "$tools/node.tar.xz" -C "$tools" --strip-components=1
+        curl -fsSL --retry 3 https://nodejs.org/dist/v22.23.4/node-v22.23.4-linux-x64.tar.gz -o "$tools/node.tar.gz"
+        echo "b8492284c76a54baf58d61668dd0e41ee0fc98adabf9503d30f05d08f55b4406  $tools/node.tar.gz" | sha256sum -c -
+        tar -xzf "$tools/node.tar.gz" -C "$tools" --strip-components=1
         export PATH="$tools/bin:$PATH" PLAYWRIGHT_BROWSERS_PATH="$tools/browsers"
         npm ci
         npm audit --omit=dev --audit-level=moderate
