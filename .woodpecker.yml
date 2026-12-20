@@ -1,13 +1,28 @@
 when:
-  - event: [push, pull_request]
+  - event: [pull_request, manual]
+  - event: push
+    branch: develop
+labels:
+  cluster: hive
+  cpus: "4"
+  mem: "10G"
 steps:
   - name: verify
-    image: mcr.microsoft.com/playwright:v1.60.0-noble
+    image: bash
     environment:
       PI_WEB_AGENT_REQUIRE_BROWSER_TESTS: '1'
     commands:
-      - npm ci
-      - npm audit --omit=dev --audit-level=moderate
-      - npm run lint
-      - npm test -- --maxWorkers=4 --coverage.thresholds.lines=80 --coverage.thresholds.functions=80 --coverage.thresholds.statements=80 --coverage.thresholds.branches=80
-      - npm run build
+      - |
+        set -eu
+        tools=$(mktemp -d)
+        trap 'rm -rf "$tools"' EXIT
+        curl -fsSL --retry 3 https://nodejs.org/dist/v22.23.4/node-v22.23.4-linux-x64.tar.xz -o "$tools/node.tar.xz"
+        echo "b8492284c76a54baf58d61668dd0e41ee0fc98adabf9503d30f05d08f55b4406  $tools/node.tar.xz" | sha256sum -c -
+        tar -xJf "$tools/node.tar.xz" -C "$tools" --strip-components=1
+        export PATH="$tools/bin:$PATH" PLAYWRIGHT_BROWSERS_PATH="$tools/browsers"
+        npm ci
+        npm audit --omit=dev --audit-level=moderate
+        npm run lint
+        npx playwright install chromium
+        npm test -- --maxWorkers=4 --coverage.thresholds.lines=80 --coverage.thresholds.functions=80 --coverage.thresholds.statements=80 --coverage.thresholds.branches=80
+        npm run build
