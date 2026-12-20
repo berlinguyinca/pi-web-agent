@@ -1,0 +1,13 @@
+when:
+  - event: [push, pull_request]
+steps:
+  - name: verify
+    image: mcr.microsoft.com/playwright:v1.60.0-noble
+    environment:
+      PI_WEB_AGENT_REQUIRE_BROWSER_TESTS: '1'
+    commands:
+      - npm ci
+      - npm audit --omit=dev --audit-level=moderate
+      - npm run lint
+      - npm test -- --maxWorkers=4 --coverage.thresholds.lines=80 --coverage.thresholds.functions=80 --coverage.thresholds.statements=80 --coverage.thresholds.branches=80
+      - npm run build

@@ -1,14 +1,15 @@
 {
   "name": "@demigodmode/pi-web-agent",
+  "private": true,
   "version": "1.19.0",
   "description": "Pi package for reliable web access with explicit search, fetch, and headless boundaries.",
   "type": "module",
-  "main": "./dist/extension.js",
-  "types": "./dist/extension.d.ts",
+  "main": "./dist/supervised.js",
+  "types": "./dist/supervised.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/extension.d.ts",
-      "import": "./dist/extension.js"
+      "types": "./dist/supervised.d.ts",
+      "import": "./dist/supervised.js"
     }
   },
   "files": [
@@ -36,16 +37,13 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/demigodmode/pi-web-agent.git"
+    "url": "git+https://github.com/berlinguyinca/pi-web-agent.git"
   },
-  "homepage": "https://github.com/demigodmode/pi-web-agent#readme",
+  "homepage": "https://github.com/berlinguyinca/pi-web-agent#readme",
   "bugs": {
-    "url": "https://github.com/demigodmode/pi-web-agent/issues"
+    "url": "https://github.com/berlinguyinca/pi-web-agent/issues"
   },
   "license": "AGPL-3.0-only",
-  "publishConfig": {
-    "access": "public"
-  },
   "scripts": {
     "postinstall": "node scripts/patch-jiti-compat.mjs",
     "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
@@ -62,7 +60,7 @@
   },
   "pi": {
     "extensions": [
-      "./dist/extension.js"
+      "./dist/supervised.js"
     ]
   },
   "dependencies": {
@@ -95,6 +93,7 @@
     "@earendil-works/pi-coding-agent": {
       "brace-expansion": "5.0.12",
       "minimatch": "11.0.10"
-    }
+    },
+    "css-what": "8.1.0"
   }
 }

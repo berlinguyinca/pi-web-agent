@@ -69,6 +69,7 @@ export function gitProcessEnv(env: GitEnv, base: NodeJS.ProcessEnv = process.env
   if (env.proxyUrl) config.push(['http.proxy', env.proxyUrl]);
   if (env.token) config.push(['http.https://github.com/.extraHeader', `Authorization: Basic ${githubBasicCredential(env.token)}`]);
 
+  if (base.PI_WEB_SUPERVISED === '1') out.GIT_SSH_COMMAND = 'false';
   out.GIT_CONFIG_NOSYSTEM = '1';
   out.GIT_CONFIG_GLOBAL = devNull;
   out.GIT_TERMINAL_PROMPT = '0';
