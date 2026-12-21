@@ -99,28 +99,27 @@ export async function startFixtureServer(options: {
 export async function startServerPair(
   options: { tls?: boolean; websocket?: boolean; okHandler?: Handler; evilHandler?: Handler } = {}
 ) {
-  const evil = await startFixtureServer({
-    address: '127.0.0.2',
-    tls: options.tls,
-    websocket: options.websocket,
-    handler: options.evilHandler
-  });
-  const ok = await startFixtureServer({
-    address: '127.0.0.1',
-    port: evil.port,
-    tls: options.tls,
-    websocket: options.websocket,
-    handler: options.okHandler
-  });
-  return {
-    ok,
-    evil,
-    port: evil.port,
-    async close() {
+  // The kernel picks a port free on one interface only. Another concurrent
+  // fixture may own it on the other address; release our listener before retrying.
+  for (let attempt = 0; ; attempt++) {
+    const ok = await startFixtureServer({
+      address: '127.0.0.1', tls: options.tls, websocket: options.websocket, handler: options.okHandler
+    });
+    try {
+      const evil = await startFixtureServer({
+        address: '127.0.0.2', port: ok.port, tls: options.tls, websocket: options.websocket, handler: options.evilHandler
+      });
+      return {
+        ok, evil, port: ok.port,
+        async close() {
+          await Promise.all([ok.close(), evil.close()]);
+        }
+      };
+    } catch (error) {
       await ok.close();
-      await evil.close();
+      if (attempt >= 4 || !(error instanceof Error && 'code' in error && error.code === 'EADDRINUSE')) throw error;
     }
-  };
+  }
 }
 
 export type RecordingUpstream = { url: string; targets: string[]; heads: string[]; close(): Promise<void> };
