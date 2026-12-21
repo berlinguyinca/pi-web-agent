@@ -6,16 +6,16 @@ const packageJsonPath = path.join(process.cwd(), 'package.json');
 const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as Record<string, any>;
 
 describe('package manifest', () => {
-  it('is configured for publishing as a public pi package', () => {
-    expect(packageJson.private).not.toBe(true);
+  it('prevents accidental publication under the upstream npm scope', () => {
+    expect(packageJson.private).toBe(true);
     expect(packageJson.name).toBe('@demigodmode/pi-web-agent');
     expect(packageJson.keywords).toContain('pi-package');
-    expect(packageJson.publishConfig).toEqual({ access: 'public' });
+    expect(packageJson.publishConfig).toBeUndefined();
   });
 
   it('points pi to the packaged runtime entrypoint', () => {
     expect(packageJson.pi).toEqual({
-      extensions: ['./dist/extension.js']
+      extensions: ['./dist/supervised.js']
     });
   });
 
@@ -42,12 +42,12 @@ describe('package manifest', () => {
   });
 
   it('declares a clean package surface', () => {
-    expect(packageJson.main).toBe('./dist/extension.js');
-    expect(packageJson.types).toBe('./dist/extension.d.ts');
+    expect(packageJson.main).toBe('./dist/supervised.js');
+    expect(packageJson.types).toBe('./dist/supervised.d.ts');
     expect(packageJson.exports).toEqual({
       '.': {
-        types: './dist/extension.d.ts',
-        import: './dist/extension.js'
+        types: './dist/supervised.d.ts',
+        import: './dist/supervised.js'
       }
     });
     expect(packageJson.files).toEqual([

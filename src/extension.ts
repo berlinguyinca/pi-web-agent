@@ -1,5 +1,6 @@
 // Keep first: re-applies the jsdom/jiti compat patch before jsdom loads (#34).
 import './jiti-compat-run.js';
+import { approvalText, requireApproval } from './approval.js';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { DEFAULT_BACKEND_CONFIG, type BackendConfig } from './backends/config.js';
 import { Type } from 'typebox';
@@ -84,8 +85,8 @@ async function getEffectiveBackendConfig(pi: ExtensionAPI): Promise<BackendConfi
 import { extractLocalPdfLinks } from './orchestration/local-pdf-links.js';
 import { createLocalPdfGrant, type LocalPdfGrant } from './orchestration/local-pdf-grant.js';
 
-export default function extension(pi: ExtensionAPI) {
-  registerWebAgentConfigCommands(pi);
+export default function extension(pi: ExtensionAPI, policy?: ReturnType<typeof import('./supervised.js').supervisedPolicy>) {
+  if (!policy) registerWebAgentConfigCommands(pi);
 
   const injectedWebExplore = (pi as ExtensionAPI & { __webExploreTool?: ReturnType<typeof createWebExploreTool> }).__webExploreTool;
   const now = (pi as ExtensionAPI & { __webExploreNow?: () => number }).__webExploreNow ?? (() => performance.now());
@@ -174,7 +175,7 @@ export default function extension(pi: ExtensionAPI) {
       if (configuredSession.cachedWorkflow) retire(configuredSession.cachedWorkflow);
       configuredSession.cachedBackendKey = backendKey;
       const grant = configuredSession.localPdfGrant;
-      configuredSession.cachedWorkflow = createResearchWorkflow({ backendConfig, repoCache: configuredSession.repoCache, allowLocalPdf: (url) => grant.allows(url) });
+      configuredSession.cachedWorkflow = createResearchWorkflow({ backendConfig, repoCache: configuredSession.repoCache, allowLocalPdf: (url) => !policy && grant.allows(url) });
       if (configuredSession.shutdownDeadline !== undefined) configuredSession.cachedWorkflow.disposePages?.();
       configuredSession.workflows.add(configuredSession.cachedWorkflow);
       configuredSession.cachedWebExplore = createWebExploreTool({ explore: leased(configuredSession.cachedWorkflow), prepareQuery: grant.prepareQuery, now });
@@ -189,7 +190,7 @@ export default function extension(pi: ExtensionAPI) {
     if (event.messageType !== undefined && event.messageType !== 'user') return;
     if (typeof event.prompt !== 'string') return;
     if (promptHasRedditLink(event.prompt)) event.systemPromptOptions.sections[REDDIT_LINK_NOTE_SECTION] = REDDIT_LINK_NOTE;
-    if (extractLocalPdfLinks(event.prompt).some(link => !link.problem)) {
+    if (!policy && extractLocalPdfLinks(event.prompt).some(link => !link.problem)) {
       event.systemPromptOptions.sections.local_pdf_note = "Pass the local PDF path to web_explore unchanged. Keep quotes around paths with spaces. Don't read the file with bash or scripts.";
     }
   });
@@ -212,7 +213,7 @@ export default function extension(pi: ExtensionAPI) {
   // RPC and queued steer/follow-up input. Messages from extensions (source "extension") don't count.
   // The text is left as it is.
   pi.on('input', (event) => {
-    if (event.source === 'interactive' || event.source === 'rpc') session.localPdfGrant.recordUserText(event.text);
+    if (!policy && (event.source === 'interactive' || event.source === 'rpc')) session.localPdfGrant.recordUserText(event.text);
     return { action: 'continue' };
   });
 
@@ -242,6 +243,10 @@ export default function extension(pi: ExtensionAPI) {
       query: Type.String({ description: 'Short, specific search request, used as the first search as written. Skip filler like "can you find" or "please". Keep words that say what you want: "vs" for comparisons, version numbers, "API", "user opinions", "summarize" with a link. Include any links the user gave, unchanged.' })
     }),
     async execute(_toolCallId, params, signal, onUpdate, ctx) {
+      if (policy) {
+        const request = approvalText(params, ctx.hasUI, Boolean(process.stdin.isTTY && process.stdout.isTTY), signal);
+        requireApproval(await ctx.ui.confirm('Allow public web research?', request), signal);
+      }
       const executionSession = session;
       const startedAt = now();
       let updatesOpen = true;
@@ -286,7 +291,7 @@ export default function extension(pi: ExtensionAPI) {
           // Read the layered file once for this call: its result policy and backend
           // choice are a single execution-time snapshot.
           const hasInjectedStore = Boolean((pi as ExtensionAPI & { __presentationConfigStore?: unknown }).__presentationConfigStore);
-          const loaded = (!injectedWebExplore || hasInjectedStore) ? await loadWebAgentConfig(pi).catch(() => undefined) : undefined;
+          const loaded = policy ?? ((!injectedWebExplore || hasInjectedStore) ? await loadWebAgentConfig(pi).catch(() => undefined) : undefined);
           const results = loaded?.effectiveResults ?? DEFAULT_RESULTS_CONFIG;
           const presentationConfig = loaded?.effectiveConfig ?? (injectedWebExplore ? DEFAULT_PRESENTATION_CONFIG : await getEffectivePresentationConfig(pi));
           const webExplore = await getConfiguredWebExplore(executionSession, loaded?.effectiveBackends);

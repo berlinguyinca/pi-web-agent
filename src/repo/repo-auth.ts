@@ -30,6 +30,7 @@ export async function resolveGithubToken({
   env = process.env,
   runGh = defaultRunGh
 }: { env?: NodeJS.ProcessEnv; runGh?: RunGh } = {}): Promise<GithubToken> {
+  if (env.PI_WEB_SUPERVISED === '1') return { source: 'none' };
   const fromEnv = env.GITHUB_TOKEN?.trim();
   if (fromEnv) return { token: fromEnv, source: 'env' };
   try {

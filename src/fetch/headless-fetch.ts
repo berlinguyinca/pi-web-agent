@@ -8,6 +8,7 @@ import { SHARP_ASK_PATTERNS } from '../safety/agent-directed.js';
 import { hasBotCheckContent } from '../extract/bot-check.js';
 import { finalUrlAgentFileNote } from '../safety/agent-directed.js';
 import { resolveBrowserExecutable, type BrowserResolutionResult } from './browser-resolution.js';
+import type { BrowserContext } from 'playwright';
 import { BLOCKED_HEADER, type GuardProxy } from './guard-proxy.js';
 import { BLOCKED_PRIVATE_ADDRESS, BlockedAddressError, UPSTREAM_PROXY_REFUSED, type NetworkGuard } from './network-guard.js';
 import { targetStatusFailure, targetStatusMessage } from './target-status.js';
@@ -201,7 +202,12 @@ export async function headlessFetch(
           if (!request || seenRequests.has(request)) return;
           seenRequests.add(request);
           const host = normalizeHost(new URL(request.url()).hostname);
-          if (primaryPage && request.isNavigationRequest() && request.frame() === primaryPage.mainFrame()) {
+          let primaryNavigation = false;
+          if (primaryPage && request.isNavigationRequest()) {
+            // The first request of a popup may precede the creation of its Frame.
+            try { primaryNavigation = request.frame() === primaryPage.mainFrame(); } catch { /* unassigned frame */ }
+          }
+          if (primaryNavigation) {
             failedNavigationHosts.add(host);
           } else {
             failedSubresourceHosts.push(host);
@@ -249,6 +255,13 @@ export async function headlessFetch(
         watchedPages.add(candidate);
         watchPage(candidate);
       };
+      // Capture the initial popup navigation even when it fails before the page event.
+      // The WeakSet above deduplicates events received at both levels.
+      const network = context as typeof context & Partial<Pick<BrowserContext, 'on'>>;
+      network.on?.('requestfailed', recordRequest);
+      network.on?.('response', response => {
+        if (response.headers()[BLOCKED_HEADER]) recordRequest(response.request());
+      });
       // Registered before newPage(), so the primary page's own 'page' event is covered too.
       (context as any).on?.('page', watchOnce);
       page = await context.newPage();

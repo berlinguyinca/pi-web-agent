@@ -1,3 +1,14 @@
+# Supervised web research for Pi
+
+This public AGPL-3.0-only fork was modified on 2026-12-20. [Source and changes](https://github.com/berlinguyinca/pi-web-agent).
+The upstream documentation below describes the original package. Its npm install, unattended use and private GitHub instructions do not apply to this fork.
+
+Build a reviewed commit with `npm ci && npm run build`. Explicitly load `dist/supervised.js` in an interactive terminal with `PI_WEB_SUPERVISED=1`, an isolated home, and a clean environment without GitHub credentials, SSH agent or CI variables. Never install globally. Use a dedicated project launcher with built-in tools and automatic discovery disabled. Every web tool call asks for confirmation. DuckDuckGo is keyless. Output defaults to short and accepts `PI_WEB_LENGTH=medium`. GitHub reads are public only. Do not enter secrets.
+
+Approval permits a whole research call including follow-up fetches, Chromium and Git operations. The operator must supervise the session. This extension provides no network or process sandbox. Keep it out of scheduled jobs and unattended agents. Network users can obtain the corresponding source at the linked repository by selecting the deployed commit.
+
+## Original upstream documentation
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/demigodmode/pi-web-agent/main/docs/public/pi-web-agent-banner.png" alt="pi-web-agent: bounded web research for Pi" width="100%">
 </p>
